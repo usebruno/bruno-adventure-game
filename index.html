@@ -107,6 +107,7 @@ const KEYMAP = {
 let paused = false, muted = false;
 
 window.addEventListener('keydown', e => {
+  const hadSound = soundOn();                              // was the sound already going before this key?
   ensureAudio();
   const k = KEYMAP[e.code];
   if (k) {
@@ -116,7 +117,7 @@ window.addEventListener('keydown', e => {
   }
   if (e.code === 'Enter') { pressed.start = true; e.preventDefault(); }
   if (e.code === 'Space') pressed.start = true;
-  if (e.code === 'KeyM') muted = !muted;
+  if (e.code === 'KeyM' && hadSound) muted = !muted;       // the very first key only wakes the sound up, so M can't mute it by accident
   if (e.code === 'KeyP' && state === 'play') paused = !paused;
 });
 window.addEventListener('keyup', e => {
@@ -131,7 +132,8 @@ cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect();
   tap.x = (e.clientX - r.left) * VW / r.width; tap.y = (e.clientY - r.top) * VH / r.height; tap.fresh = true;
 });
-window.addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true });
+window.addEventListener('touchstart', () => { ensureAudio(); document.body.classList.add('touch'); }, { passive: true });
+window.addEventListener('pointerdown', () => ensureAudio());   // a click anywhere on the page, not only on the game, wakes the sound up
 if (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 
 document.querySelectorAll('.btn').forEach(b => {
@@ -204,11 +206,15 @@ const sfx = {
 };
 
 /* ---------- background music (original chiptune loop, synthesised) ---------- */
-// Browsers only allow sound after the first key press or tap, so audio starts then.
+// Browsers only allow sound after the first key press, click or tap, so audio starts then (soundOn says whether it has).
+function soundOn() { return !!ac && ac.state === 'running'; }
 function ensureAudio() {
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state !== 'running') {                          // 'suspended', or 'interrupted' in Safari
+      ac.resume();
+      const src = ac.createBufferSource(); src.buffer = ac.createBuffer(1, 1, 22050); src.connect(ac.destination); src.start(0);   // a silent blip: some browsers only unlock sound once something has played
+    }
   } catch (err) { /* audio not available */ }
 }
 const SONG = {
@@ -216,8 +222,13 @@ const SONG = {
   lead: [76,0,79,0,84,0,79,76,  77,0,81,0,84,81,77,0,  74,0,79,0,83,0,79,74,  76,79,84,0,79,0,0,0,
          81,0,84,0,88,0,84,81,  77,0,81,0,84,0,81,0,   79,81,83,0,86,0,83,79, 84,0,79,0,84,0,0,0],
   roots: [48, 41, 43, 48, 45, 41, 43, 48],
-  // the title screen plays the main tune low and mellow; the intro has a lullaby, then tiptoe music while the squirrel creeps up, then a frantic tune once it runs
-  title: { bpm: 126, shift: -5, wave: 'triangle' },
+  // the title screen has a gentle theme of its own; the intro has a lullaby, then tiptoe music while the squirrel creeps up, then a frantic tune once it runs
+  title: { bpm: 104, shift: 0, style: 'title',              // its own gentle theme: a plucked pattern (lead) with a tune over it
+           lead: [60,64,67,72,67,64,67,64,  57,60,64,69,64,60,64,60,  53,57,60,65,60,57,60,57,  55,59,62,67,62,59,62,59,
+                  60,64,67,72,67,64,67,64,  57,60,64,69,64,60,64,60,  55,59,62,65,62,59,62,59,  60,64,67,72,67,64,72,0],
+           tune: [76,0,79,0,84,0,83,79,  81,0,0,0,76,0,0,0,  77,0,81,0,84,0,81,77,  79,0,0,0,74,0,79,0,
+                  76,0,79,0,84,0,86,88,  84,0,0,0,81,0,0,0,  77,0,79,81,0,79,77,0,  74,0,76,0,72,0,0,0],
+           roots: [48, 45, 41, 43, 48, 45, 43, 48] },
   // by the campfire: a picked guitar pattern (lead), a slow tune on top, and crackles and crickets added in the 'camp' style
   camp:  { bpm: 92, shift: 0, style: 'camp',
            lead: [55,62,67,71,67,62,67,62,  52,59,64,67,64,59,64,59,  48,55,60,64,60,55,60,55,  50,57,62,66,62,57,62,57],
@@ -362,6 +373,14 @@ function tranceStep(mood, m, root, t, d, inBar, beat, sub) {
     else if (inBar === 7) mNote(220, t, 0.1, 'sine', 0.09, 150);
     if (inBar === 0 || inBar === 4) mNote(bass, t, d * 1.6, 'triangle', 0.1);
     mHat(t, inBar % 2 ? 0.03 : 0.012);
+    return;
+  }
+  if (s === 'title') {                                     // title screen: soft plucks, a warm tune, a slow bass and a whisper of shaker
+    if (f) mNote(f, t, d * 1.3, 'triangle', 0.05);
+    const m2 = mood.tune[music.count % mood.tune.length];
+    if (m2) { mNote(hz(m2), t, d * 2.4, 'sine', 0.065); mNote(hz(m2) * 2, t, d * 1.2, 'triangle', 0.012); }
+    if (inBar === 0 || inBar === 4) mNote(bass, t, d * 3.6, 'sine', 0.1);
+    if (inBar % 2) mHat(t, 0.01);
     return;
   }
   if (s === 'camp') {                                      // campfire: picked guitar, a slow tune, the fire crackling, crickets
