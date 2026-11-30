@@ -3855,7 +3855,7 @@ function drawTitle(bare) {                                // bare = just the bac
   txt("A masked squirrel has swiped Bruno's squeaky duck. Get it back!", VW / 2, 216, 19, '#ffe45a', 'center', '#2a2a3a');
   prompt(touchUI() ? 'TAP TO PLAY' : 'PRESS ENTER TO PLAY', 446);
   txt(touchUI() ? 'Collect bones • Bop the critters • Catch the thief'
-                : '← → move   •   SPACE jump   •   P pause   •   M mute', VW / 2, 486, 16, '#fff', 'center', '#2a2a3a');
+                : '← → or A D move   •   SPACE / W / ↑ jump   •   P pause   •   M mute', VW / 2, 486, 16, '#fff', 'center', '#2a2a3a');
   if (best) txt('BEST ' + best, VW / 2, 514, 15, '#ffe45a', 'center', '#2a2a3a');
 }
 
@@ -3879,7 +3879,7 @@ function drawResume() {
   });
   txt('from the start of level ' + (lv + 1), 330, 414, 14, '#fff', 'center', '#2a2a3a');
   txt('a new game: wipes saved progress and the best score', 630, 414, 14, '#fff', 'center', '#2a2a3a');
-  txt(touchUI() ? 'Tap a button' : '← →  choose   •   Enter  confirm', VW / 2, 470, 16, '#fff', 'center', '#2a2a3a');
+  txt(touchUI() ? 'Tap a button' : '← → or A D  choose   •   Enter  confirm', VW / 2, 470, 16, '#fff', 'center', '#2a2a3a');
 }
 
 function render() {
